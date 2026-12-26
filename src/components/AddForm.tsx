@@ -6,26 +6,35 @@
 //   - สำเร็จ: ล้างช่อง แล้ว return queryClient.invalidateQueries(...)
 //     ไม่สำเร็จ: ไม่ล้าง ให้ผู้ใช้แก้ข้อความเดิมต่อได้
 //   - ปุ่ม disabled ระหว่างรอ และแสดง <p role="alert"> เมื่อผิดพลาด
-import { useState } from "react";
-import type { SubmitEvent } from "react";
+import { useState, type SyntheticEvent } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { addRequest } from "../api";
 
 export function AddForm() {
   const [name, setName] = useState("");
+  const queryClient = useQueryClient();
+  const add = useMutation({
+    mutationFn: addRequest,
+    onSuccess: () => {
+      setName("");
+      return queryClient.invalidateQueries({ queryKey: ["items"] });
+    },
+  });
 
-  function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
+  function handleSubmit(e: SyntheticEvent) {
     e.preventDefault();
-    // CP3: เขียนต่อตรงนี้
+    add.mutate(name);
   }
 
   return (
     <form onSubmit={handleSubmit}>
       <input
+        aria-label="ชื่ออุปกรณ์"
         value={name}
         onChange={(e) => setName(e.target.value)}
-        placeholder="ชื่ออุปกรณ์"
-        aria-label="ชื่ออุปกรณ์"
       />
-      <button type="submit">เพิ่ม</button>
+      <button disabled={add.isPending}>เพิ่ม</button>
+      {add.error && <p role="alert">{add.error.message}</p>}
     </form>
   );
 }

@@ -7,20 +7,40 @@
 //   - ใส่ onClick ให้ปุ่ม เช่น onClick={() => borrow.mutate(item.id)}
 //     และ disabled ระหว่างที่ isPending
 //   - ผิดพลาดให้แสดง <span role="alert">ข้อความจาก server</span> ในแถวนี้
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { borrowRequest, returnRequest, removeRequest } from "../api";
 import type { Equipment } from "../types";
-import "./EquipmentRow.css";
 
-interface RowProps {
-  item: Equipment;
-}
+export function EquipmentRow({ item }: { item: Equipment }) {
+  const queryClient = useQueryClient();
+  const onSuccess = () => queryClient.invalidateQueries({ queryKey: ["items"] });
 
-export function EquipmentRow({ item }: RowProps) {
-  const free = item.status === "available";
+  const borrow = useMutation({ mutationFn: borrowRequest, onSuccess });
+  const giveBack = useMutation({ mutationFn: returnRequest, onSuccess });
+  const remove = useMutation({ mutationFn: removeRequest, onSuccess });
+
+  const pending = borrow.isPending || giveBack.isPending || remove.isPending;
+  const error = borrow.error ?? giveBack.error ?? remove.error;
+
+  function run(mutation: typeof borrow) {
+    borrow.reset();
+    giveBack.reset();
+    remove.reset();
+    mutation.mutate(item.id);
+  }
+
   return (
-    <li className={free ? "row free" : "row busy"}>
-      {item.name} · {free ? "ว่าง" : `${item.borrowedBy ?? "-"}ยืม`}
-      {free ? <button type="button">ยืม</button> : <button type="button">คืน</button>}
-      <button type="button">ลบ</button>
+    <li>
+      <span>
+        {item.name} · {item.status === "borrowed" ? `${item.borrowedBy ?? ""}ยืม` : "ว่าง"}
+      </span>
+      {item.status === "borrowed" ? (
+        <button disabled={pending} onClick={() => run(giveBack)}>คืน</button>
+      ) : (
+        <button disabled={pending} onClick={() => run(borrow)}>ยืม</button>
+      )}
+      <button disabled={pending} onClick={() => run(remove)}>ลบ</button>
+      {error && <span role="alert">{error.message}</span>}
     </li>
   );
 }
